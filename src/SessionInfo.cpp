@@ -60,10 +60,12 @@ namespace eipScanner {
 					static_cast<int>(recvPacket.getStatusCode())));
 		}
 
-		if (_sessionHandle != 0 && recvPacket.getSessionHandle() != _sessionHandle) {
+		cip::CipUdint recvHandle = recvPacket.getSessionHandle();
+		/* After Register Session we have _sessionHandle set. Some devices echo 0 in SendRRData reply – accept that.
+		 * Reject only when we expect a specific handle and the reply has a different non-zero handle. */
+		if (_sessionHandle != 0 && recvHandle != 0 && recvHandle != _sessionHandle) {
 			throw std::runtime_error("Wrong session handle received");
 		}
-
 
 		return recvPacket;
 	}

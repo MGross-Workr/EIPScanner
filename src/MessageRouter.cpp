@@ -3,6 +3,7 @@
 //
 
 #include <cassert>
+#include <string>
 #include "eip/EncapsPacketFactory.h"
 #include "utils/Buffer.h"
 #include "MessageRouter.h"
@@ -59,25 +60,37 @@ namespace eipScanner {
 
 		auto receivedPacket = si->sendAndReceive(packetToSend);
 
-		Buffer buffer(receivedPacket.getData());
-		cip::CipUdint interfaceHandle = 0;
-		cip::CipUint timeout = 0;
-		std::vector<uint8_t> receivedData(receivedPacket.getData().size() - 6);
-
-		buffer >> interfaceHandle >> timeout >> receivedData;
-		commonPacket.expand(receivedData);
-
-		MessageRouterResponse response;
-		const CommonPacketItem::Vec &items = commonPacket.getItems();
-
-		response.expand(items.at(1).getData());
-		if (items.size() > 2) {
-			response.setAdditionalPacketItems(
-					CommonPacketItem::Vec(items.begin() + 2, items.end()));
+		const std::vector<uint8_t>& recvData = receivedPacket.getData();
+		const size_t kHeaderLen = 6;  /* interfaceHandle(4) + timeout(2) */
+		if (recvData.size() < kHeaderLen) {
+			MessageRouterResponse errResp;
+			errResp.setGeneralStatusCode(GeneralStatusCodes::INVALID_REPLY_RECEIVED);
+			return errResp;
 		}
 
+		try {
+			Buffer buffer(recvData);
+			cip::CipUdint interfaceHandle = 0;
+			cip::CipUint timeout = 0;
+			std::vector<uint8_t> receivedData(recvData.size() - kHeaderLen);
 
-		return response;
+			buffer >> interfaceHandle >> timeout >> receivedData;
+			commonPacket.expand(receivedData);
+
+			MessageRouterResponse response;
+			const CommonPacketItem::Vec &items = commonPacket.getItems();
+
+			response.expand(items.at(1).getData());
+			if (items.size() > 2) {
+				response.setAdditionalPacketItems(
+						CommonPacketItem::Vec(items.begin() + 2, items.end()));
+			}
+			return response;
+		} catch (const std::exception&) {
+			MessageRouterResponse errResp;
+			errResp.setGeneralStatusCode(GeneralStatusCodes::INVALID_REPLY_RECEIVED);
+			return errResp;
+		}
 	}
 
 	MessageRouterResponse

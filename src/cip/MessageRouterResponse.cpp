@@ -41,7 +41,13 @@ namespace cip {
 		_additionalStatus.resize(additionalStatusSize);
 		buffer >> _additionalStatus;
 
-		_data.resize(buffer.size() - buffer.pos());
+		size_t dataLen = buffer.size() - buffer.pos();
+		/* Cap to avoid "cannot create std::vector larger than max_size()" on corrupt response */
+		const size_t kMaxDataLen = 512;
+		if (dataLen > kMaxDataLen) {
+			throw std::runtime_error("Message Router response data length too large");
+		}
+		_data.resize(dataLen);
 		buffer >> _data;
 	}
 
